@@ -1,0 +1,29 @@
+name: MA5 daily close
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 7 * * 1-5'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/daily.yml']
+permissions:
+  contents: write
+concurrency: ma5-daily
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 -u ma5.py
+      - run: node collect.mjs
+      - name: Publish only validated summaries
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add history.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update validated daily MA5 history"
+          git push origin HEAD:main
