@@ -1,0 +1,61 @@
+name: Historical volume study
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/volume.yml']
+permissions:
+  contents: read
+jobs:
+  universe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -u backtest.py universe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: universe
+          path: universe.json
+          retention-days: 1
+  study:
+    needs: universe
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: universe
+      - run: python3 -u backtest.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part${{ matrix.part }}
+          path: part*.json
+          retention-days: 1
+  publish:
+    needs: study
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: python3 backtest.py aggregate
+      - run: |
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add volume-history.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Save historical volume cohort statistics"
+          git push origin HEAD:main
