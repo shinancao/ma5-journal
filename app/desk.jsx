@@ -30,25 +30,27 @@ function Review({date,notes,setNotes,previous,ready,change,connected,transfer,di
  return <><div className="stats">{[['已复盘',a.length+' 天'],['四项均执行',a.filter(x=>x.checks.length===4).length+' 天'],['平均用时',timed.length?Math.round(timed.reduce((s,x)=>s+Number(x.minutes),0)/timed.length)+' 分钟':'—']].map(([t,n])=><div key={t}><small>{t}</small><strong>{n}</strong></div>)}</div>
  <p className="call">{connected?"保存时自动同步到 GitHub 私有仓库":"当前仅保存在本机，可从右上角「数据管理」连接 GitHub 备份。"}</p><div className="grid"><section className="panel"><div className="row"><h2>当日记录</h2><input type="date" aria-label="复盘日期" value={date} max={now().slice(0,10)} onChange={e=>e.target.value&&change(e.target.value)}/></div>
  <p>上一份名单　{previous?previous.day+' · '+(previous.picks.map(x=>x.name).join('、')||'无候选'):'无历史记录'}。仅相邻交易日有效。</p>
- <div className="fields"><label>操作<select value={v.action} onChange={e=>edit({action:e.target.value})}>{['未操作','条件不符','模拟买入','继续持有','模拟退出','其他'].map(t=><option key={t}>{t}</option>)}</select></label>
+ <div className="fields"><label>操作<select value={v.action} onChange={e=>edit({action:e.target.value})}>{['未操作','条件不符','委托未成交','撤单','实盘买入','继续持有','实盘减仓','实盘清仓','当日有买有卖','其他',...(/^模拟/.test(v.action)?[v.action]:[])].map(t=><option key={t}>{t}</option>)}</select></label>
  <label>总用时（分钟）<input type="number" inputMode="numeric" placeholder="0" min="0" max="1440" value={v.minutes} onChange={e=>edit({minutes:e.target.value})}/></label></div>
- <label>执行与结果<textarea value={v.trade||''} placeholder="代码、14:50 价格、是否触发、模拟成交价与数量、收盘 MA5、退出价和扣费盈亏" onChange={e=>edit({trade:e.target.value})}/></label>
+ <label>执行与结果<textarea value={v.trade||''} placeholder="计划和实际成交差在哪？未成交时有没有想追价？记录费用、收盘 MA5 和明日计划。" onChange={e=>edit({trade:e.target.value})}/></label>
  <label>一句话复盘<textarea placeholder="为什么做或没做？明天只改一个执行动作。" value={v.remark} onChange={e=>edit({remark:e.target.value})}/></label>
  <div className="row saveDesktop"><button className="primary" disabled={!ready||msg==='保存中…'||(v.minutes!==''&&(+v.minutes<0||+v.minutes>1440))} onClick={save}><Check/>保存复盘</button><small role="status">{msg}</small></div></section>
  <section className="panel"><h2>纪律自查</h2><p>按实际执行勾选，空仓也算完成一天。</p>
  {['10:00 前没有情绪单','只看昨日候选，未临时加票','按 14:50 规则执行，没有追价、补仓','检查收盘破线，记录次日退出计划'].map((t,i)=><label className="check" key={t}><input type="checkbox" checked={v.checks.includes(i)} onChange={e=>edit({checks:e.target.checked?[...v.checks,i]:v.checks.filter(x=>x!==i)})}/>{t}</label>)}
- <p className="call">20 日实验优先看执行率和耗时。没满足条件时，保持空仓也符合计划。</p><div className="row saveMobile"><button className="primary" disabled={!ready||msg==='保存中…'||(v.minutes!==''&&(+v.minutes<0||+v.minutes>1440))} onClick={save}><Check/>保存复盘</button><small role="status">{msg}</small></div></section></div>
+ <p className="call">20 个交易日里，记录犹豫、追价冲动和实际操作。没有信号的日子也算一天。</p><div className="row saveMobile"><button className="primary" disabled={!ready||msg==='保存中…'||(v.minutes!==''&&(+v.minutes<0||+v.minutes>1440))} onClick={save}><Check/>保存复盘</button><small role="status">{msg}</small></div></section></div>
  <section className="panel"><h2>复盘历史</h2>{!a.length&&<p>保存第一篇复盘后可按日回看。</p>}{a.sort((x,y)=>y.day.localeCompare(x.day)).map(x=><button className="history" key={x.day} onClick={()=>{change(x.day);window.scrollTo(0,0)}}><b>{x.day}</b><span>{x.action} · {x.checks.length}/4 项</span><small>{x.remark||'查看记录'}</small><ChevronRight/></button>)}</section></>
 }
-function Rules(){return <section className="panel rules"><h2>MA5 放量反转 · 20 个交易日模拟实验</h2><p>参数固定为 v1.0。只做记录和模拟，不连接券商。没有验证盈利能力。</p>
+function Rules(){return <section className="panel rules"><h2>MA5 放量反转 · 20 个交易日小额实盘</h2><p>策略参数维持 v1.0，盈利能力未经验证。看板只记录，不连接券商。实际成交和持仓以券商为准。</p>
  {[
+ ['开始前','先写下能承担的损失','在个股跟踪中设定小额本金上限。提前写下单笔可接受的亏损和暂停实验的条件，达到界限就暂停新交易并复盘。不因亏损临时追加本金。'],
+ ['09:00–10:00','只观察，避免情绪单','先看指数、板块、承接、量能、分时和资金流。常规首次判断放在 10:00–10:30，尾盘再确认。系统性急跌或持仓放量破位等紧急情况优先处理风险并记录原因。'],
  ['15:30 后','生成下一交易日名单','沪深主板剔除 ST、退市标记、无成交及日线不足 120 根的记录。使用新浪财经主板快照，腾讯行情前复权日线（无调整时用普通日线）。腾讯日线缺失时用新浪日线核对成交量，达标后按复权因子计算价格。核对日期与开收盘价。接口可能遗漏股票。'],
  ['A 组','确认放量上穿','昨日收盘不高于昨日 MA5。今日收阳，收盘高于 MA5 0.5%～3%，成交量至少为此前 5 日均量的 1.5 倍。'],
  ['B 组','确认动能','在 A 组中取 MACD 柱昨天 ≤ 0、今天 > 0 的股票。参数 12、26、9，使用 120 根日线初始化，临界值可能与行情软件有差异。'],
  ['C 组','筛出调整后的首次信号','在 B 组中，截至昨天的 5 次 MA5 变动至少 4 次下降，累计下跌 3%～8%，今天 MA5 的日变化高于昨天。按乖离率从小到大、放量倍数从大到小、代码升序选前 3 只。只跟踪 C 组，缺数先复核。'],
  ['次日 10:00','观察，不下单','10:00–10:30 查看指数、板块、个股承接、量能、分时和资金流。核实交易状态、风险公告及除权。缺数据、停牌、无价格限制、除权或系统性急跌时跳过。'],
- ['次日 14:50','只做一次模拟判断','仅限相邻交易日。价格仍高于动态 MA5 0.5%～3%，且当天最低价不低于信号日最低价。按排名取第一只符合者，模拟 100 股，同时最多一只，不加仓。以 14:50 后第一笔可成交价记录，超区间、封板、未成交或错过即放弃。区间由前四日收盘价之和 S 计算，端点为 S × 1.005 ÷ 3.995 和 S × 1.03 ÷ 3.97，向内取整到分。'],
- ['收盘后','破线退出并复盘','收盘价低于当日 MA5，计划下一可交易日 10:00 后第一笔可成交价模拟退出。盘中触线不单独触发，系统性暴跌或持仓放量破位等紧急风险优先，单独记录。遵守 T+1，跌停、停牌或跳空可能扩大损失。每日记录耗时、执行、成交和扣费结果。']
+ ['次日 14:50','核对计划与资金上限','仅限相邻交易日。价格仍高于动态 MA5 0.5%～3%，且当天最低价不低于信号日最低价。同时最多跟踪一笔实盘持仓，不加仓。超出预算、错过或未成交时不追价。成交后按券商回报填写时间、价格和数量，部分成交只记已成交股数。区间由前四日收盘价之和 S 计算，端点为 S × 1.005 ÷ 3.995 和 S × 1.03 ÷ 3.97，向内取整到分。'],
+ ['收盘后','破线退出并复盘','收盘价低于当日 MA5，记录破线和次日退出计划，次日 10:00 后核对执行情况。盘中触线不单独触发，系统性暴跌或持仓放量破位等紧急风险优先，单独记录。遵守 T+1，跌停、停牌或跳空可能扩大损失。每日记录耗时、执行、成交和扣费结果。']
  ].map(([t,n,c])=><article key={t}><b>{t}</b><div><h3>{n}</h3><p>{c}</p></div></article>)}</section>}
 export default function Home({first}){
  const [tab,T]=useState(0),[pool,P]=useState({[first.day]:first}),[notes,N]=useState({}),[day,D]=useState(first.day),[date,R]=useState(first.day),[ready,A]=useState(false),[busy,B]=useState(''),[msg,M]=useState(''),[sym,S]=useState(''),[io,I]=useState(false)
@@ -130,12 +132,12 @@ export default function Home({first}){
  <small>{r.ok} / {r.needed} 只已核对，其中 {r.excluded||0} 只不足 120 日，按规则排除。</small></section>
  </div>
  <section className="panel candidates"><div className="row"><h2>次日观察名单 <em>{r.picks.length}</em></h2><button className="light" onClick={()=>{R(day);Y(true);T(1);window.scrollTo(0,0)}}><NotebookPen/>{notes[day]?'查看复盘':'写复盘'}</button></div>
- {partial&&<p className="alert">{r.needed-r.ok} 只日线未通过校验，结果仅供核对，暂停模拟入场。</p>}
- {!r.picks.length?<div className="empty"><i><CalendarCheck/></i><div><b>{partial?'已核验的股票中暂无候选':'今日无符合条件的股票'}</b><p>{partial?'请稍后重试，缺失数据可能改变结果。':'下一交易日不开新仓，已有持仓继续按规则检查。'}</p></div></div>:<>{r.picks.map(x=><button className="stock" key={x.s} onClick={()=>{S(x.s);requestAnimationFrame(()=>document.querySelector(".chart")?.scrollIntoView({block:"center"}))}}><b>{x.name} <small>{x.s.slice(2)}</small></b><span>MA5 {f(x.ma)} · 放量 {f(x.ratio)} 倍</span><span>次日区间 ¥{band(x).map(f).join(' – ')} · 信号低点 {f(x.l)}</span><ChevronRight/></button>)}<button className="light" onClick={()=>{S('');requestAnimationFrame(()=>document.querySelector(".chart")?.scrollIntoView({block:"center"}))}}>查看上证指数</button></>}
+ {partial&&<p className="alert">{r.needed-r.ok} 只日线未通过校验，结果仅供核对，数据补齐前不作为入场依据。</p>}
+ {!r.picks.length?<div className="empty"><i><CalendarCheck/></i><div><b>{partial?'已核验的股票中暂无候选':'今日无符合条件的股票'}</b><p>{partial?'请稍后重试，缺失数据可能改变结果。':'下一交易日不开新仓，已有持仓继续按规则检查。'}</p></div></div>:<>{r.picks.map(x=><button className="stock" key={x.s} onClick={()=>{S(x.s);requestAnimationFrame(()=>document.querySelector(".chart")?.scrollIntoView({block:"center"}))}}><b>{x.name} <small>{x.s.slice(2)}</small></b><span>MA5 {f(x.ma)} · 放量 {f(x.ratio)} 倍</span><span>次日观察区间 ¥{band(x).map(f).join(' – ')} · 信号低点 {f(x.l)}</span><ChevronRight/></button>)}<button className="light" onClick={()=>{S('');requestAnimationFrame(()=>document.querySelector(".chart")?.scrollIntoView({block:"center"}))}}>查看上证指数</button></>}
  </section>
  </div><section className="panel"><div className="row"><h2>选股历史</h2><small>{days.length} 个交易日</small></div>{days.map(d=><button key={d} className="history" onClick={()=>{D(d);R(d);S('');window.scrollTo(0,0)}}><b>{d}</b><span>{pool[d].picks.map(x=>x.name).join('、')||(pool[d].ok===pool[d].needed?'无候选':'数据不全')}</span><small>{notes[d]?'已复盘':'待复盘'}</small><ChevronRight/></button>)}</section>
  <footer>{r.source}　·　收盘日 {day}　·　工作日 15:47 计划更新 · 非实时行情</footer>
  </>:tab===1?<><div className="journalModes">{['个股跟踪','每日总结'].map((k,i)=><button key={k} aria-pressed={daily===!!i} onClick={()=>switchMode(!!i)}>{k}</button>)}</div>
  {!daily?<Stocks rows={rows} setRows={L} connected={connected} transfer={transfer} dirty={dirty} ready={ready&&!pending} pool={pool}/>:<Review key={date+revision} dirty={dirty} connected={connected} transfer={transfer} date={date} notes={notes} setNotes={N} ready={ready&&!pending} previous={pool[days.find(d=>d<date)]} change={d=>{if(d!==date&&(!dirty.current||confirm('放弃未保存的修改？'))){dirty.current=false;R(d)}}}/>}</>:<Rules/>}
- <footer><ShieldCheck/>{connected?"GitHub 已连接":"本机保存 · 数据管理可开启备份"}　·　MA5 v1.3　·　仅供模拟，不自动下单</footer>
+ <footer><ShieldCheck/>{connected?"GitHub 已连接":"本机保存 · 数据管理可开启备份"}　·　MA5 v1.4　·　实盘记录，不自动下单</footer>
  </main></>}
