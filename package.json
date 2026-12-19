@@ -1,0 +1,18 @@
+{
+  "name": "ma5",
+  "version": "1.0.0",
+  "description": "五日线手记",
+  "scripts": {
+    "build": "esbuild app/entry.jsx --bundle --minify --jsx=automatic --target=safari16,chrome105 --outfile=desk.js"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "private": true
+}

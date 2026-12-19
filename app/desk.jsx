@@ -1,0 +1,111 @@
+'use client'
+import {useState,useEffect} from 'react'
+import {Chart} from './chart'
+import {api,now,sync,finish} from '../lib/storage'
+
+import {RefreshCw,NotebookPen,SlidersHorizontal,CalendarDays,Check,Upload,Download,ChevronDown,ChartNoAxesCombined,ChevronRight,ScanLine,BookOpen,CalendarCheck,ShieldCheck} from 'lucide-react'
+const tabs=['每日选股','复盘日志','执行纪律']
+const f=x=>Number(x).toFixed(2)
+function band(x){
+ const sum=x.lines.slice(-4).reduce((t,b)=>t+b.c,0)
+ return [Math.ceil(sum*1.005/3.995*100-1e-8)/100,Math.floor(sum*1.03/3.97*100+1e-8)/100]
+}
+function Review({date,notes,setNotes,previous,ready,change}){
+ const [v,set]=useState(notes[date]||{day:date,action:'未操作',minutes:'',remark:'',checks:[]})
+ const [msg,M]=useState('')
+ const edit=x=>{set({...v,...x});M('未保存')}
+ async function save(){
+ M('保存中…')
+ try{await api({op:'save',id:'r'+date,value:v});let check=await api()
+ if(check['r'+date]?.day!==date)throw Error()
+ setNotes({...notes,[date]:v});M('已保存到本机')}
+ catch{M('保存失败，请重试')}
+ }
+ const a=Object.values(notes),timed=a.filter(x=>x.minutes!=='')
+ return <><div className="stats">{[['已复盘',a.length+' 天'],['四项均执行',a.filter(x=>x.checks.length===4).length+' 天'],['平均用时',timed.length?Math.round(timed.reduce((s,x)=>s+Number(x.minutes),0)/timed.length)+' 分钟':'—']].map(([t,n])=><div key={t}><small>{t}</small><strong>{n}</strong></div>)}</div>
+ <div className="grid"><section className="panel"><div className="row"><h2>当日记录</h2><input type="date" aria-label="复盘日期" value={date} max={now().slice(0,10)} onChange={e=>e.target.value&&change(e.target.value)}/></div>
+ <p>上一份名单　{previous?previous.day+' · '+(previous.picks.map(x=>x.name).join('、')||'无候选'):'无历史记录'}。仅相邻交易日有效。</p>
+ <div className="fields"><label>操作<select value={v.action} onChange={e=>edit({action:e.target.value})}>{['未操作','条件不符','模拟买入','继续持有','模拟退出','其他'].map(t=><option key={t}>{t}</option>)}</select></label>
+ <label>总用时（分钟）<input type="number" inputMode="numeric" placeholder="0" min="0" max="1440" value={v.minutes} onChange={e=>edit({minutes:e.target.value})}/></label></div>
+ <label>执行与结果<textarea value={v.trade||''} placeholder="代码、14:50 价格、是否触发、模拟成交价与数量、收盘 MA5、退出价和扣费盈亏" onChange={e=>edit({trade:e.target.value})}/></label>
+ <label>一句话复盘<textarea placeholder="为什么做或没做？明天只改一个执行动作。" value={v.remark} onChange={e=>edit({remark:e.target.value})}/></label>
+ <div className="row saveDesktop"><button className="primary" disabled={!ready||msg==='保存中…'||(v.minutes!==''&&(+v.minutes<0||+v.minutes>1440))} onClick={save}><Check/>保存复盘</button><small role="status">{msg}</small></div></section>
+ <section className="panel"><h2>纪律自查</h2><p>按实际执行勾选，空仓也算完成一天。</p>
+ {['10:00 前没有情绪单','只看昨日候选，未临时加票','按 14:50 规则执行，没有追价、补仓','检查收盘破线，记录次日退出计划'].map((t,i)=><label className="check" key={t}><input type="checkbox" checked={v.checks.includes(i)} onChange={e=>edit({checks:e.target.checked?[...v.checks,i]:v.checks.filter(x=>x!==i)})}/>{t}</label>)}
+ <p className="call">20 日实验优先看执行率和耗时。没满足条件时，保持空仓也符合计划。</p><div className="row saveMobile"><button className="primary" disabled={!ready||msg==='保存中…'||(v.minutes!==''&&(+v.minutes<0||+v.minutes>1440))} onClick={save}><Check/>保存复盘</button><small role="status">{msg}</small></div></section></div>
+ <section className="panel"><h2>复盘历史</h2>{!a.length&&<p>保存第一篇复盘后可按日回看。</p>}{a.sort((x,y)=>y.day.localeCompare(x.day)).map(x=><button className="history" key={x.day} onClick={()=>{change(x.day);window.scrollTo(0,0)}}><b>{x.day}</b><span>{x.action} · {x.checks.length}/4 项</span><small>{x.remark||'查看记录'}</small><ChevronRight/></button>)}</section></>
+}
+function Rules(){return <section className="panel rules"><h2>MA5 放量反转 · 20 个交易日模拟实验</h2><p>参数固定为 v1.0。只做记录和模拟，不连接券商。没有验证盈利能力。</p>
+ {[
+ ['15:30 后','生成下一交易日名单','沪深主板剔除 ST、退市标记、无成交及日线不足 120 根的记录。使用新浪财经主板快照，腾讯行情前复权日线（无调整时用普通日线）。核对日期与开收盘价。接口可能遗漏股票。'],
+ ['A 组','确认放量上穿','昨日收盘不高于昨日 MA5。今日收阳，收盘高于 MA5 0.5%～3%，成交量至少为此前 5 日均量的 1.5 倍。'],
+ ['B 组','确认动能','在 A 组中取 MACD 柱昨天 ≤ 0、今天 > 0 的股票。参数 12、26、9，使用 120 根日线初始化，临界值可能与行情软件有差异。'],
+ ['C 组','筛出调整后的首次信号','在 B 组中，截至昨天的 5 次 MA5 变动至少 4 次下降，累计下跌 3%～8%，今天 MA5 的日变化高于昨天。按乖离率从小到大、放量倍数从大到小、代码升序选前 3 只。只跟踪 C 组，缺数先复核。'],
+ ['次日 10:00','观察，不下单','10:00–10:30 查看指数、板块、个股承接、量能、分时和资金流。核实交易状态、风险公告及除权。缺数据、停牌、无价格限制、除权或系统性急跌时跳过。'],
+ ['次日 14:50','只做一次模拟判断','仅限相邻交易日。价格仍高于动态 MA5 0.5%～3%，且当天最低价不低于信号日最低价。按排名取第一只符合者，模拟 100 股，同时最多一只，不加仓。以 14:50 后第一笔可成交价记录，超区间、封板、未成交或错过即放弃。区间由前四日收盘价之和 S 计算，端点为 S × 1.005 ÷ 3.995 和 S × 1.03 ÷ 3.97，向内取整到分。'],
+ ['收盘后','破线退出并复盘','收盘价低于当日 MA5，计划下一可交易日 10:00 后第一笔可成交价模拟退出。盘中触线不单独触发，系统性暴跌或持仓放量破位等紧急风险优先，单独记录。遵守 T+1，跌停、停牌或跳空可能扩大损失。每日记录耗时、执行、成交和扣费结果。']
+ ].map(([t,n,c])=><article key={t}><b>{t}</b><div><h3>{n}</h3><p>{c}</p></div></article>)}</section>}
+export default function Home({first}){
+ const [tab,T]=useState(0),[pool,P]=useState({[first.day]:first}),[notes,N]=useState({}),[day,D]=useState(first.day),[date,R]=useState(first.day),[ready,A]=useState(false),[busy,B]=useState(''),[msg,M]=useState(''),[sym,S]=useState(''),[io,I]=useState(false)
+ const days=Object.keys(pool).sort().reverse(),r=pool[day],partial=r.ok<r.needed,selected=r.picks.find(x=>x.s===sym)||r.index
+ async function init(){
+ try{let data=await api(),a={[first.day]:first},b={}
+ for(let [k,v] of Object.entries(data))(k[0]==='s'?a:b)[v.day]=v
+ let d=Object.keys(a).sort().at(-1);P(a);N(b);D(d);R(d);A(true);M('')}
+ catch{M('历史记录暂时无法加载，请刷新重试。')}}
+ useEffect(()=>{init().then(()=>refresh(true))},[])
+ async function refresh(auto=false){
+ B('同步中')
+ try{
+ const latest=await sync(),all=await api()
+ P(prev=>{const next={...prev};for(const [k,v] of Object.entries(all))if(k.startsWith('s'))next[v.day]=v;return next})
+ if(!auto){D(latest);R(latest);S('');M('已同步，最新收盘日 '+latest)}
+ else {D(d=>d===first.day&&latest>d?latest:d);R(d=>d===first.day&&latest>d?latest:d)}
+ }catch{M('同步失败，当前显示本机已有记录。请核对日期后重试。')}finally{B('')}
+ }
+ async function update(file){
+ B('核对行情');M('')
+ try{
+ let rec
+ if(file){let {index,rows,bars,notes:records}=JSON.parse(await file.text())
+ if(records){
+ const next={...notes};let n=0
+ for(const [d,v] of Object.entries(records)){
+ if(!/^\d{4}-\d\d-\d\d$/.test(d)||d!==v.day||!Array.isArray(v.checks)||!['action','trade','remark','minutes'].every(k=>v[k]==null||['string','number'].includes(typeof v[k])))throw Error('备份格式错误')
+ if(!next[d]){await api({id:'r'+d,value:v});next[d]=v;n++}
+ }
+ N(next);M('新增 '+n+' 篇复盘，已跳过重复日期');T(0);return
+ }
+ rec=finish(index,rows,bars)}
+ else return
+ let old=pool[rec.day]
+ if(old&&rec.ok<=old.ok)throw Error('已保存该日相同或更完整的数据。')
+ await api({op:'save',id:'s'+rec.day,value:rec})
+ let data=await api()
+ if(data['s'+rec.day]?.ok!==rec.ok)throw Error('保存未确认，请刷新。')
+ P({...pool,[rec.day]:rec});D(rec.day);R(rec.day);S('');T(0);M('已记录 '+rec.day)
+ }catch(e){M(e.message+' 既有记录保留。')}finally{B('')}}
+ function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({pool,notes})],{type:'application/json'}));a.download='MA5-'+days[0]+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+ return <><header><div className="wrap"><div className="brand"><i><ChartNoAxesCombined/></i>五日线手记</div><nav>{tabs.map((n,i)=>{let Icon=[ScanLine,NotebookPen,BookOpen][i];return <button key={n} className={tab===i?'on':''} onClick={()=>{T(i);I(false);M('');window.scrollTo(0,0)}}><Icon/>{n}</button>})}</nav><button className="tools" onClick={()=>I(!io)}><SlidersHorizontal/>数据管理</button></div></header>
+ <main className="wrap">
+ {io&&<section className="panel io"><div className="row"><h2>数据管理</h2><button onClick={()=>I(false)}>收起</button></div><p>工作日北京时间 15:47 计划筛选，打开时同步。休市、运行延迟或行情异常时请核对收盘日期。复盘只存在本浏览器，清除网站数据前请导出备份。换设备后可导入复盘，已有日期会保留。</p><div className="actions"><a href="./ma5.py" download><Download/>行情脚本</a><label className="button"><Upload/>导入行情或复盘<input type="file" accept=".json" hidden disabled={!ready||!!busy} onChange={e=>{let x=e.target.files?.[0];if(x)update(x);e.target.value=''}}/></label><button onClick={backup} disabled={!ready}><Download/>导出全部记录</button></div></section>}
+ <div className="heading"><div><h1>{['收盘选股','每日复盘','执行纪律'][tab]}</h1><p>{['沪深主板 · 放量站上五日线 · MACD 首次翻红','记录每一次执行，也记录主动放弃的机会。','固定信号、观察时点和退出条件。'][tab]}</p></div>
+ {tab===0&&<div className="actions"><label className="selector" data-value={day}><CalendarDays/><select aria-label="选股日期" value={day} onChange={e=>{D(e.target.value);R(e.target.value);S('')}}>{days.map(d=><option key={d}>{d}</option>)}</select><ChevronDown/></label><button className="primary" onClick={()=>refresh()} disabled={!ready||!!busy}><RefreshCw className={busy?'spin':''}/>同步选股</button></div>}
+ </div>
+ {(msg||busy)&&<div role="status" className="alert">{busy?busy+' · 请保持页面打开':msg}</div>}
+ {tab===0?<><div className="market"><div className="grid">
+ <Chart key={selected.s+day} rec={selected}/>
+ <section className="panel funnel"><div className="row"><h2>筛选过程</h2><span className="chip">{partial?'部分数据':'已核验 '+r.ok+' 只'}</span></div>
+ <div className="row top"><span>主板快照</span><b>{r.pool.toLocaleString('en-US')} 只</b></div>
+ {[['阳线初筛',r.needed],['A　放量上穿 MA5',r.counts[0]],['B　MACD 首次翻红',r.counts[1]],['C　前期下行减速',r.counts[2]]].map(([t,n],i)=><div className="stage" key={t}><div className="row"><span>{t}</span><b>{n}</b></div><div className="track"><i style={{width:(100*n/([r.pool,r.ok,...r.counts][i]||1))+'%'}}/></div></div>)}
+ <small>{r.ok} / {r.needed} 只已核对，其中 {r.excluded||0} 只不足 120 日，按规则排除。</small></section>
+ </div>
+ <section className="panel candidates"><div className="row"><h2>次日观察名单 <em>{r.picks.length}</em></h2><button className="light" onClick={()=>{R(day);T(1);window.scrollTo(0,0)}}><NotebookPen/>{notes[day]?'查看复盘':'写复盘'}</button></div>
+ {partial&&<p className="alert">{r.needed-r.ok} 只日线未通过校验，结果仅供核对，暂停模拟入场。</p>}
+ {!r.picks.length?<div className="empty"><i><CalendarCheck/></i><div><b>{partial?'已核验的股票中暂无候选':'今日无符合条件的股票'}</b><p>{partial?'请稍后重试，缺失数据可能改变结果。':'下一交易日不开新仓，已有持仓继续按规则检查。'}</p></div></div>:<>{r.picks.map(x=><button className="stock" key={x.s} onClick={()=>{S(x.s);requestAnimationFrame(()=>document.querySelector(".chart")?.scrollIntoView({block:"center"}))}}><b>{x.name} <small>{x.s.slice(2)}</small></b><span>MA5 {f(x.ma)} · 放量 {f(x.ratio)} 倍</span><span>次日区间 ¥{band(x).map(f).join(' – ')} · 信号低点 {f(x.l)}</span><ChevronRight/></button>)}<button className="light" onClick={()=>{S('');requestAnimationFrame(()=>document.querySelector(".chart")?.scrollIntoView({block:"center"}))}}>查看上证指数</button></>}
+ </section>
+ </div><section className="panel"><div className="row"><h2>选股历史</h2><small>{days.length} 个交易日</small></div>{days.map(d=><button key={d} className="history" onClick={()=>{D(d);R(d);S('');window.scrollTo(0,0)}}><b>{d}</b><span>{pool[d].picks.map(x=>x.name).join('、')||(pool[d].ok===pool[d].needed?'无候选':'数据不全')}</span><small>{notes[d]?'已复盘':'待复盘'}</small><ChevronRight/></button>)}</section>
+ <footer>{r.source}　·　收盘日 {day}　·　工作日 15:47 计划更新 · 非实时行情</footer>
+ </>:tab===1?<Review key={date} date={date} notes={notes} setNotes={N} ready={ready} previous={pool[days.find(d=>d<date)]} change={R}/>:<Rules/>}
+ <footer><ShieldCheck/>复盘仅存本浏览器　·　MA5 v1.1　·　仅供模拟，不自动下单</footer>
+ </main></>}
