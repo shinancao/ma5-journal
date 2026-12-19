@@ -1,11 +1,11 @@
 """Python 3.9+ · 交易日北京时间 15:30 后运行 python3 ma5.py，将生成的 JSON 导入五日线手记。仅访问新浪财经和腾讯行情。"""
 import re, json, time, urllib.request, concurrent.futures, datetime
-def get(url):
+def get(url,raw=False):
     for i in range(3):
         try:
             req=urllib.request.Request(url,headers={"Referer":"https://finance.sina.com.cn/"})
             with urllib.request.urlopen(req,timeout=14) as res:
-                return json.load(res)
+                return res.read().decode("utf-8",errors="replace") if raw else json.load(res)
         except Exception:
             time.sleep(1+i)
     raise RuntimeError("读取失败 "+url)
@@ -15,7 +15,24 @@ def bars(s):
         r=get("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param="+s+",day,,,120,qfq")["data"][s]
         return [s,r["qt"][s][1],[x[:6] for x in (r.get("qfqday") or r["day"])]]
     except Exception:
-        print("日线缺失",s)
+        try:
+            return backup(s)
+        except Exception:
+            print("日线缺失",s)
+def backup(s):
+    a=get("https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="+s+"&scale=240&ma=no&datalen=120")
+    low=s!="sh000001" and len(a)>=6 and 5*float(a[-1]["volume"])<1.5*sum(float(x["volume"]) for x in a[-6:-1])
+    factors=[]
+    if s!="sh000001" and not low and len(a)==120:
+        raw=get("https://finance.sina.com.cn/realstock/company/"+s+"/qfq.js",True)
+        factors=json.loads(raw[raw.index("{"):raw.rindex("}")+1])["data"]
+        if not factors:raise ValueError("复权因子为空")
+    rows=[]
+    for x in a:
+        factor=next(float(z["f"]) for z in factors if z["d"]<=x["day"]) if factors else 1
+        rows.append([x["day"],*[round(float(x[k])/factor,3) for k in ["open","close","high","low"]],float(x["volume"])/100])
+    if not rows:raise ValueError("无日线")
+    return [s,"上证指数" if s=="sh000001" else "",rows,"volume" if low else "sina"]
 def page(p):
     return get("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/Market_Center.getHQNodeData?page="+str(p)+"&num=100&sort=symbol&asc=1&node=hs_a&symbol=&_s_r_a=page") or []
 if __name__=="__main__":
