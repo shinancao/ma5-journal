@@ -1,5 +1,7 @@
 'use client'
 import {useState,useEffect,useRef} from 'react'
+import {Cloud} from './cloud'
+import {exchange,disconnect} from '../lib/reviews'
 import {Chart} from './chart'
 import {api,now,sync,finish} from '../lib/storage'
 
@@ -10,20 +12,21 @@ function band(x){
  const sum=x.lines.slice(-4).reduce((t,b)=>t+b.c,0)
  return [Math.ceil(sum*1.005/3.995*100-1e-8)/100,Math.floor(sum*1.03/3.97*100+1e-8)/100]
 }
-function Review({date,notes,setNotes,previous,ready,change}){
+function Review({date,notes,setNotes,previous,ready,change,connected,transfer,dirty}){
  const [v,set]=useState(notes[date]||{day:date,action:'未操作',minutes:'',remark:'',checks:[]})
  const [msg,M]=useState('')
- const edit=x=>{set({...v,...x});M('未保存')}
+ const edit=x=>{dirty.current=true;set({...v,...x});M('未保存')}
  async function save(){
  M('保存中…')
  try{await api({op:'save',id:'r'+date,value:v});let check=await api()
  if(check['r'+date]?.day!==date)throw Error()
- setNotes({...notes,[date]:v});M('已保存到本机')}
+ dirty.current=false;setNotes({...notes,[date]:v});M('已保存到本机')
+ if(connected){M('本机已保存，正在备份…');M(await transfer())}}
  catch{M('保存失败，请重试')}
  }
  const a=Object.values(notes),timed=a.filter(x=>x.minutes!=='')
  return <><div className="stats">{[['已复盘',a.length+' 天'],['四项均执行',a.filter(x=>x.checks.length===4).length+' 天'],['平均用时',timed.length?Math.round(timed.reduce((s,x)=>s+Number(x.minutes),0)/timed.length)+' 分钟':'—']].map(([t,n])=><div key={t}><small>{t}</small><strong>{n}</strong></div>)}</div>
- <div className="grid"><section className="panel"><div className="row"><h2>当日记录</h2><input type="date" aria-label="复盘日期" value={date} max={now().slice(0,10)} onChange={e=>e.target.value&&change(e.target.value)}/></div>
+ <p className="call">{connected?"保存时自动同步到 GitHub 私有仓库":"当前仅保存在本机，可从右上角「数据管理」连接 GitHub 备份。"}</p><div className="grid"><section className="panel"><div className="row"><h2>当日记录</h2><input type="date" aria-label="复盘日期" value={date} max={now().slice(0,10)} onChange={e=>e.target.value&&change(e.target.value)}/></div>
  <p>上一份名单　{previous?previous.day+' · '+(previous.picks.map(x=>x.name).join('、')||'无候选'):'无历史记录'}。仅相邻交易日有效。</p>
  <div className="fields"><label>操作<select value={v.action} onChange={e=>edit({action:e.target.value})}>{['未操作','条件不符','模拟买入','继续持有','模拟退出','其他'].map(t=><option key={t}>{t}</option>)}</select></label>
  <label>总用时（分钟）<input type="number" inputMode="numeric" placeholder="0" min="0" max="1440" value={v.minutes} onChange={e=>edit({minutes:e.target.value})}/></label></div>
@@ -47,7 +50,23 @@ function Rules(){return <section className="panel rules"><h2>MA5 放量反转 ·
  ].map(([t,n,c])=><article key={t}><b>{t}</b><div><h3>{n}</h3><p>{c}</p></div></article>)}</section>}
 export default function Home({first}){
  const [tab,T]=useState(0),[pool,P]=useState({[first.day]:first}),[notes,N]=useState({}),[day,D]=useState(first.day),[date,R]=useState(first.day),[ready,A]=useState(false),[busy,B]=useState(''),[msg,M]=useState(''),[sym,S]=useState(''),[io,I]=useState(false)
- const touched=useRef(false)
+ const touched=useRef(false),dirty=useRef(false),lock=useRef(false)
+ const [connected,C]=useState(false),[pending,Q]=useState(false),[status,H]=useState(''),[revision,V]=useState(0)
+ function off(){disconnect();C(false);H('已断开，本机和云端记录均保留。')}
+ async function transfer(token){
+ if(lock.current)return '另一次同步进行中，请稍后重试'
+ if(dirty.current){H('请先保存正在编辑的复盘。');return}
+ lock.current=true;Q(true);H('正在核对私有仓库…')
+ try{
+ const x=await exchange(token)
+ N(x.local);C(true)
+ if(x.restores.includes(date)&&!dirty.current)V(n=>n+1)
+ const result='已同步 '+x.count+' 篇复盘，恢复 '+x.restores.length+' 篇。'+(x.conflicts.length?'以下日期有不同版本，已分别保留，未覆盖：'+x.conflicts.join('、'):'')
+ H(result)
+ return x.conflicts.length?'本机已保存。'+result:'本机与 GitHub 均已保存'
+ }catch(e){disconnect();C(false);H('同步未完成。'+e.message);return '本机已保存，云端未确认。请在数据管理中重连。'}
+ finally{Q(false);lock.current=false}
+ }
  const days=Object.keys(pool).sort().reverse(),r=pool[day],partial=r.ok<r.needed,selected=r.picks.find(x=>x.s===sym)||r.index
  async function init(){
  try{let data=await api(),a={[first.day]:first},b={}
@@ -75,7 +94,7 @@ export default function Home({first}){
  if(!/^\d{4}-\d\d-\d\d$/.test(d)||d!==v.day||!Array.isArray(v.checks)||!['action','trade','remark','minutes'].every(k=>v[k]==null||['string','number'].includes(typeof v[k])))throw Error('备份格式错误')
  if(!next[d]){await api({id:'r'+d,value:v});next[d]=v;n++}
  }
- N(next);M('新增 '+n+' 篇复盘，已跳过重复日期');T(0);return
+ N(next);if(connected)await transfer();M('新增 '+n+' 篇复盘，已跳过重复日期');T(0);return
  }
  rec=finish(index,rows,bars)}
  else return
@@ -87,9 +106,10 @@ export default function Home({first}){
  P({...pool,[rec.day]:rec});D(rec.day);R(rec.day);S('');T(0);M('已记录 '+rec.day)
  }catch(e){M(e.message+' 既有记录保留。')}finally{B('')}}
  function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({pool,notes})],{type:'application/json'}));a.download='MA5-'+days[0]+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
- return <><header><div className="wrap"><div className="brand"><i><ChartNoAxesCombined/></i>五日线手记</div><nav>{tabs.map((n,i)=>{let Icon=[ScanLine,NotebookPen,BookOpen][i];return <button key={n} className={tab===i?'on':''} onClick={()=>{touched.current=true;T(i);I(false);M('');window.scrollTo(0,0)}}><Icon/>{n}</button>})}</nav><button className="tools" onClick={()=>I(!io)}><SlidersHorizontal/>数据管理</button></div></header>
+ return <><header><div className="wrap"><div className="brand"><i><ChartNoAxesCombined/></i>五日线手记</div><nav>{tabs.map((n,i)=>{let Icon=[ScanLine,NotebookPen,BookOpen][i];return <button key={n} className={tab===i?'on':''} onClick={()=>{if(i!==tab&&dirty.current&&!confirm('未保存的修改会丢失，继续切换？'))return;if(i!==tab)dirty.current=false;touched.current=true;T(i);I(false);M('');window.scrollTo(0,0)}}><Icon/>{n}</button>})}</nav><button className="tools" onClick={()=>I(!io)}><SlidersHorizontal/>数据管理</button></div></header>
  <main className="wrap" onChangeCapture={()=>{touched.current=true}} onClickCapture={()=>{touched.current=true}}>
- {io&&<section className="panel io"><div className="row"><h2>数据管理</h2><button onClick={()=>I(false)}>收起</button></div><p>工作日北京时间 15:47 计划筛选，打开时同步。休市、运行延迟或行情异常时请核对收盘日期。复盘只存在本浏览器，清除网站数据前请导出备份。换设备后可导入复盘，已有日期会保留。</p><div className="actions"><a href="./ma5.py" download><Download/>行情脚本</a><label className="button"><Upload/>导入行情或复盘<input type="file" accept=".json" hidden disabled={!ready||!!busy} onChange={e=>{let x=e.target.files?.[0];if(x)update(x);e.target.value=''}}/></label><button onClick={backup} disabled={!ready}><Download/>导出全部记录</button></div></section>}
+ {io&&<Cloud connected={connected} pending={pending||!ready} status={status} run={transfer} off={off}/> }
+ {io&&<section className="panel io"><div className="row"><h2>数据管理</h2><button onClick={()=>I(false)}>收起</button></div><p>工作日北京时间 15:47 计划筛选，打开时同步。休市、运行延迟或行情异常时请核对收盘日期。未连接 GitHub 时复盘只保存在本机。清除网站数据前请先同步或导出。换设备后可导入复盘，已有日期会保留。</p><div className="actions"><a href="./ma5.py" download><Download/>行情脚本</a><label className="button"><Upload/>导入行情或复盘<input type="file" accept=".json" hidden disabled={!ready||!!busy||pending||dirty.current} onChange={e=>{let x=e.target.files?.[0];if(x)update(x);e.target.value=''}}/></label><button onClick={backup} disabled={!ready}><Download/>导出全部记录</button></div></section>}
  <div className="heading"><div><h1>{['收盘选股','每日复盘','执行纪律'][tab]}</h1><p>{['沪深主板 · 放量站上五日线 · MACD 首次翻红','记录每一次执行，也记录主动放弃的机会。','固定信号、观察时点和退出条件。'][tab]}</p></div>
  {tab===0&&<div className="actions"><label className="selector" data-value={day}><CalendarDays/><select aria-label="选股日期" value={day} onChange={e=>{D(e.target.value);R(e.target.value);S('')}}>{days.map(d=><option key={d}>{d}</option>)}</select><ChevronDown/></label><button className="primary" onClick={()=>refresh()} disabled={!ready||!!busy}><RefreshCw className={busy?'spin':''}/>同步选股</button></div>}
  </div>
@@ -107,6 +127,6 @@ export default function Home({first}){
  </section>
  </div><section className="panel"><div className="row"><h2>选股历史</h2><small>{days.length} 个交易日</small></div>{days.map(d=><button key={d} className="history" onClick={()=>{D(d);R(d);S('');window.scrollTo(0,0)}}><b>{d}</b><span>{pool[d].picks.map(x=>x.name).join('、')||(pool[d].ok===pool[d].needed?'无候选':'数据不全')}</span><small>{notes[d]?'已复盘':'待复盘'}</small><ChevronRight/></button>)}</section>
  <footer>{r.source}　·　收盘日 {day}　·　工作日 15:47 计划更新 · 非实时行情</footer>
- </>:tab===1?<Review key={date} date={date} notes={notes} setNotes={N} ready={ready} previous={pool[days.find(d=>d<date)]} change={R}/>:<Rules/>}
- <footer><ShieldCheck/>复盘仅存本浏览器　·　MA5 v1.1　·　仅供模拟，不自动下单</footer>
+ </>:tab===1?<Review key={date+revision} dirty={dirty} connected={connected} transfer={transfer} date={date} notes={notes} setNotes={N} ready={ready&&!pending} previous={pool[days.find(d=>d<date)]} change={d=>{if(d!==date&&(!dirty.current||confirm('放弃未保存的修改？'))){dirty.current=false;R(d)}}}/>:<Rules/>}
+ <footer><ShieldCheck/>{connected?"GitHub 已连接":"本机保存 · 数据管理可开启备份"}　·　MA5 v1.2　·　仅供模拟，不自动下单</footer>
  </main></>}

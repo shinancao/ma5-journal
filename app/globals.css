@@ -73,3 +73,4 @@ button:focus-visible,a:focus-visible,.selector:focus-within{outline:3px solid #3
  .heading p,.empty p{text-wrap:pretty}
 }
 .gate{width:min(420px,92%);margin:15vh auto;border-top:5px solid #0d8975}.gate input{display:block;margin-top:8px;width:100%}.gate .primary{width:100%;margin:8px 0;min-height:46px}.gate [role=alert]{color:#a32e2e}
+.cloud{overflow-wrap:anywhere}.cloud summary{color:#076b60;cursor:pointer;padding:9px 0}.cloud a{display:inline;color:#076b60;text-decoration:underline}.cloud input{display:block;width:100%;font-size:16px;margin-top:6px}.cloud .actions button{min-height:44px;padding-inline:14px}.cloud .actions{flex-wrap:wrap}.cloud .chip{white-space:nowrap}
