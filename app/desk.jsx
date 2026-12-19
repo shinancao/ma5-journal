@@ -1,5 +1,5 @@
 'use client'
-import {useState,useEffect} from 'react'
+import {useState,useEffect,useRef} from 'react'
 import {Chart} from './chart'
 import {api,now,sync,finish} from '../lib/storage'
 
@@ -37,7 +37,7 @@ function Review({date,notes,setNotes,previous,ready,change}){
 }
 function Rules(){return <section className="panel rules"><h2>MA5 放量反转 · 20 个交易日模拟实验</h2><p>参数固定为 v1.0。只做记录和模拟，不连接券商。没有验证盈利能力。</p>
  {[
- ['15:30 后','生成下一交易日名单','沪深主板剔除 ST、退市标记、无成交及日线不足 120 根的记录。使用新浪财经主板快照，腾讯行情前复权日线（无调整时用普通日线）。核对日期与开收盘价。接口可能遗漏股票。'],
+ ['15:30 后','生成下一交易日名单','沪深主板剔除 ST、退市标记、无成交及日线不足 120 根的记录。使用新浪财经主板快照，腾讯行情前复权日线（无调整时用普通日线）。腾讯日线缺失时用新浪日线核对成交量，达标后按复权因子计算价格。核对日期与开收盘价。接口可能遗漏股票。'],
  ['A 组','确认放量上穿','昨日收盘不高于昨日 MA5。今日收阳，收盘高于 MA5 0.5%～3%，成交量至少为此前 5 日均量的 1.5 倍。'],
  ['B 组','确认动能','在 A 组中取 MACD 柱昨天 ≤ 0、今天 > 0 的股票。参数 12、26、9，使用 120 根日线初始化，临界值可能与行情软件有差异。'],
  ['C 组','筛出调整后的首次信号','在 B 组中，截至昨天的 5 次 MA5 变动至少 4 次下降，累计下跌 3%～8%，今天 MA5 的日变化高于昨天。按乖离率从小到大、放量倍数从大到小、代码升序选前 3 只。只跟踪 C 组，缺数先复核。'],
@@ -47,6 +47,7 @@ function Rules(){return <section className="panel rules"><h2>MA5 放量反转 ·
  ].map(([t,n,c])=><article key={t}><b>{t}</b><div><h3>{n}</h3><p>{c}</p></div></article>)}</section>}
 export default function Home({first}){
  const [tab,T]=useState(0),[pool,P]=useState({[first.day]:first}),[notes,N]=useState({}),[day,D]=useState(first.day),[date,R]=useState(first.day),[ready,A]=useState(false),[busy,B]=useState(''),[msg,M]=useState(''),[sym,S]=useState(''),[io,I]=useState(false)
+ const touched=useRef(false)
  const days=Object.keys(pool).sort().reverse(),r=pool[day],partial=r.ok<r.needed,selected=r.picks.find(x=>x.s===sym)||r.index
  async function init(){
  try{let data=await api(),a={[first.day]:first},b={}
@@ -60,7 +61,7 @@ export default function Home({first}){
  const latest=await sync(),all=await api()
  P(prev=>{const next={...prev};for(const [k,v] of Object.entries(all))if(k.startsWith('s'))next[v.day]=v;return next})
  if(!auto){D(latest);R(latest);S('');M('已同步，最新收盘日 '+latest)}
- else {D(d=>d===first.day&&latest>d?latest:d);R(d=>d===first.day&&latest>d?latest:d)}
+ else if(!touched.current){D(d=>d===first.day&&latest>d?latest:d);R(d=>d===first.day&&latest>d?latest:d)}
  }catch{M('同步失败，当前显示本机已有记录。请核对日期后重试。')}finally{B('')}
  }
  async function update(file){
@@ -86,8 +87,8 @@ export default function Home({first}){
  P({...pool,[rec.day]:rec});D(rec.day);R(rec.day);S('');T(0);M('已记录 '+rec.day)
  }catch(e){M(e.message+' 既有记录保留。')}finally{B('')}}
  function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({pool,notes})],{type:'application/json'}));a.download='MA5-'+days[0]+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
- return <><header><div className="wrap"><div className="brand"><i><ChartNoAxesCombined/></i>五日线手记</div><nav>{tabs.map((n,i)=>{let Icon=[ScanLine,NotebookPen,BookOpen][i];return <button key={n} className={tab===i?'on':''} onClick={()=>{T(i);I(false);M('');window.scrollTo(0,0)}}><Icon/>{n}</button>})}</nav><button className="tools" onClick={()=>I(!io)}><SlidersHorizontal/>数据管理</button></div></header>
- <main className="wrap">
+ return <><header><div className="wrap"><div className="brand"><i><ChartNoAxesCombined/></i>五日线手记</div><nav>{tabs.map((n,i)=>{let Icon=[ScanLine,NotebookPen,BookOpen][i];return <button key={n} className={tab===i?'on':''} onClick={()=>{touched.current=true;T(i);I(false);M('');window.scrollTo(0,0)}}><Icon/>{n}</button>})}</nav><button className="tools" onClick={()=>I(!io)}><SlidersHorizontal/>数据管理</button></div></header>
+ <main className="wrap" onChangeCapture={()=>{touched.current=true}} onClickCapture={()=>{touched.current=true}}>
  {io&&<section className="panel io"><div className="row"><h2>数据管理</h2><button onClick={()=>I(false)}>收起</button></div><p>工作日北京时间 15:47 计划筛选，打开时同步。休市、运行延迟或行情异常时请核对收盘日期。复盘只存在本浏览器，清除网站数据前请导出备份。换设备后可导入复盘，已有日期会保留。</p><div className="actions"><a href="./ma5.py" download><Download/>行情脚本</a><label className="button"><Upload/>导入行情或复盘<input type="file" accept=".json" hidden disabled={!ready||!!busy} onChange={e=>{let x=e.target.files?.[0];if(x)update(x);e.target.value=''}}/></label><button onClick={backup} disabled={!ready}><Download/>导出全部记录</button></div></section>}
  <div className="heading"><div><h1>{['收盘选股','每日复盘','执行纪律'][tab]}</h1><p>{['沪深主板 · 放量站上五日线 · MACD 首次翻红','记录每一次执行，也记录主动放弃的机会。','固定信号、观察时点和退出条件。'][tab]}</p></div>
  {tab===0&&<div className="actions"><label className="selector" data-value={day}><CalendarDays/><select aria-label="选股日期" value={day} onChange={e=>{D(e.target.value);R(e.target.value);S('')}}>{days.map(d=><option key={d}>{d}</option>)}</select><ChevronDown/></label><button className="primary" onClick={()=>refresh()} disabled={!ready||!!busy}><RefreshCw className={busy?'spin':''}/>同步选股</button></div>}
