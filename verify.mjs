@@ -25,3 +25,11 @@ assert.deepEqual(sum([x]).leaders,[x.s,x.s,x.s])
 assert.equal(sum(samples.slice(0,2)).picks.length,0)
 assert.equal(sum([x,{...x,s:'sh600001'}]).picks.length,1)
 console.log('PASS eligibility, age, rank, overlap and no substitution')
+for(const v of [100,101,125,149,150]){
+ const bars=structuredClone(raw)
+ bars.at(-1)[5]=v
+ const r=sum([calc(['sh600008','测试',bars],day)])
+ assert.equal(r.extra.length,Number(v>100&&v<150))
+ assert.equal(r.picks.length,Number(v>=150))
+ if(r.extra.length)assert.equal(r.extra[0].tier,3)
+}

@@ -7,13 +7,13 @@ const r=finish(index,rows,bars)
 const history=JSON.parse(fs.readFileSync('history.json'))
 console.log(r.day,r.pool,r.ok,r.needed,r.counts,r.leaders)
 const old=history[r.day]
-if(!old||old.version!==2||old.ok<r.ok)history[r.day]=r
+if(!old||old.version!==2||old.ok<r.ok||(!old.extra&&old.ok===r.ok))history[r.day]=r
 const sessions=index[2].map(x=>x[0])
 for(const record of Object.values(history)){
  const start=sessions.indexOf(record.day)
  if(start<0||start===sessions.length-1||record.version!==2)continue
  const days=sessions.slice(start+1,start+6)
- for(const sig of record.signals){
+ for(const sig of record.signals.concat(record.extra||[])){
   if(sig.path.length===5&&sig.path.every(Boolean))continue
   const data=follow[sig.s]||[]
   const origin=data.find(x=>x[0]===record.day)

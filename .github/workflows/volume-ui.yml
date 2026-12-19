@@ -1,0 +1,25 @@
+name: Check volume dashboard on mobile
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/volume-ui.yml','verify-volume.py']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: built
+          persist-credentials: false
+      - run: |
+          pip install playwright
+          python3 -m http.server 8091 --bind 127.0.0.1 --directory built &
+          python3 verify-volume.py

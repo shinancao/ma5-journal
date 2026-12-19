@@ -105,3 +105,9 @@ button:focus-visible,a:focus-visible,.selector:focus-within{outline:3px solid #3
 @container board (max-width:960px){nav{gap:12px}nav button svg{display:none}}
 @container board (max-width:740px){nav{grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}nav button{font-size:.86rem}.score>div{font-size:.79rem}}
 @container board (max-width:374px){.progress5 b,.score>div{font-size:.71rem}.lab .modes button{font-size:.76rem}}
+.volume details{border-top:1px solid #e0e8ec;padding:12px 0;margin-top:10px}
+.volume summary{font-size:.87rem;color:#14685c;font-weight:600;cursor:pointer}
+.volume .score>div:nth-last-child(-n+3){background:#eff8f6;color:#14564f}
+.volume .score>div{font-variant-numeric:tabular-nums;grid-template-columns:1.55fr repeat(3,1fr)}
+.volume .row{padding:4px 0;font-size:.85rem}
+.volume .modes button{padding:3px 1px}

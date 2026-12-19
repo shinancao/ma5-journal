@@ -1,3 +1,4 @@
+import {Volume} from './volume'
 import {useState} from 'react'
 const abc=['A','B','C'],names=['放量突破','动能确认','下跌反转']
 const pct=x=>Number.isFinite(x)?(x>0?'+':'')+x.toFixed(2)+'%':'—'
@@ -41,7 +42,10 @@ export function Validation({pool,day,change}){
  const [group,G]=useState(0),[all,X]=useState(false)
  const records=Object.values(pool).filter(r=>r.version===2).sort((a,b)=>b.day.localeCompare(a.day))
  const r=pool[day],list=(r.signals||[]).filter(x=>all?x.tier>group:r.leaders.includes(x.s))
- return <div className="lab">
+ const [volume,V]=useState(location.hash==="#volume")
+ const tabs=<div className="modes">{["信号跟踪","放量实验"].map((n,i)=><button key={n} aria-pressed={volume===!!i} onClick={()=>V(!!i)}>{n}</button>)}</div>
+ if(volume)return <div className="lab">{tabs}<Volume records={records.filter(complete)}/></div>
+ return <div className="lab">{tabs}
  <section className="panel"><div className="row"><h2>信号跟踪</h2><select aria-label="信号日期" value={day} onChange={e=>change(e.target.value)}>{Object.keys(pool).sort().reverse().map(d=><option key={d}>{d}</option>)}</select></div>
  <p>A、B 仅观察。只有 C 组第一名进入次日实盘候选，未满足条件不递补。</p>
  {r.version!==2?<p className="alert">旧版记录，未按新规则重算。</p>:<>

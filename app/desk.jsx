@@ -41,7 +41,7 @@ function Review({date,notes,setNotes,previous,ready,change,connected,transfer,di
  <p className="call">20 个交易日里，记录犹豫、追价冲动和实际操作。没有信号的日子也算一天。</p><div className="row saveMobile"><button className="primary" disabled={!ready||msg==='保存中…'||(v.minutes!==''&&(+v.minutes<0||+v.minutes>1440))} onClick={save}><Check/>保存复盘</button><small role="status">{msg}</small></div></section></div>
  <section className="panel"><h2>复盘历史</h2>{!a.length&&<p>保存第一篇复盘后可按日回看。</p>}{a.sort((x,y)=>y.day.localeCompare(x.day)).map(x=><button className="history" key={x.day} onClick={()=>{change(x.day);window.scrollTo(0,0)}}><b>{x.day}</b><span>{x.action} · {x.checks.length}/4 项</span><small>{x.remark||'查看记录'}</small><ChevronRight/></button>)}</section></>
 }
-function Rules(){return <section className="panel rules"><h2>MA5 放量反转 · 20 个交易日小额实盘</h2><p>三组验证 v2.0，盈利能力未经验证。看板只记录，不连接券商。实际成交和持仓以券商为准。</p>
+function Rules(){return <section className="panel rules"><h2>MA5 放量反转 · 20 个交易日小额实盘</h2><p>三组验证 v2.1，盈利能力未经验证。看板只记录，不连接券商。实际成交和持仓以券商为准。</p>
  {[
  ['开始前','先写下能承担的损失','在个股跟踪中设定小额本金上限。提前写下单笔可接受的亏损和暂停实验的条件，达到界限就暂停新交易并复盘。不因亏损临时追加本金。'],
  ['09:00–10:00','只观察，避免情绪单','先看指数、板块、承接、量能、分时和资金流。常规首次判断放在 10:00–10:30，尾盘再确认。系统性急跌或持仓放量破位等紧急情况优先处理风险并记录原因。'],
@@ -54,7 +54,7 @@ function Rules(){return <section className="panel rules"><h2>MA5 放量反转 ·
  ['收盘后','破线退出并复盘','收盘价低于当日 MA5，记录破线和次日退出计划，次日 10:00 后核对执行情况。盘中触线不单独触发，系统性暴跌或持仓放量破位等紧急风险优先，单独记录。遵守 T+1，跌停、停牌或跳空可能扩大损失。每日记录耗时、执行、成交和扣费结果。']
  ].map(([t,n,c])=><article key={t}><b>{t}</b><div><h3>{n}</h3><p>{c}</p></div></article>)}</section>}
 export default function Home({first}){
- const [tab,T]=useState(0),[pool,P]=useState({[first.day]:first}),[notes,N]=useState({}),[day,D]=useState(first.day),[date,R]=useState(first.day),[ready,A]=useState(false),[busy,B]=useState(''),[msg,M]=useState(''),[sym,S]=useState(''),[io,I]=useState(false)
+ const [tab,T]=useState(location.hash==='#volume'?3:0),[pool,P]=useState({[first.day]:first}),[notes,N]=useState({}),[day,D]=useState(first.day),[date,R]=useState(first.day),[ready,A]=useState(false),[busy,B]=useState(''),[msg,M]=useState(''),[sym,S]=useState(''),[io,I]=useState(false)
  const [rows,L]=useState([]),[daily,Y]=useState(false)
  function switchMode(to){
  if(to===daily)return
@@ -88,8 +88,8 @@ export default function Home({first}){
  async function refresh(auto=false){
  B('同步中')
  try{
- const latest=await sync(),all=await api()
- P(prev=>{const next={...prev};for(const [k,v] of Object.entries(all))if(k.startsWith('s')&&(v.version===2||!next[v.day]))next[v.day]=v;return next})
+ const {latest,extras}=await sync(),all=await api()
+ P(prev=>{const next={...prev};for(const [k,v] of Object.entries(all))if(k.startsWith('s')&&(v.version===2||!next[v.day]))next[v.day]=extras[v.day]&&v.ok===v.needed?{...v,extra:extras[v.day]}:v;return next})
  if(!auto){D(latest);R(latest);S('');M('已同步，最新收盘日 '+latest)}
  else if(!touched.current){D(d=>d===first.day&&latest>d?latest:d);R(d=>d===first.day&&latest>d?latest:d)}
  }catch{M('同步失败，当前显示本机已有记录。请核对日期后重试。')}finally{B('')}
@@ -141,5 +141,5 @@ export default function Home({first}){
  <footer>{r.source}　·　收盘日 {day}　·　工作日 15:47 计划更新 · 非实时行情</footer>
  </>:tab===3?<Validation pool={pool} day={day} change={D}/>:tab===1?<><div className="journalModes">{['个股跟踪','每日总结'].map((k,i)=><button key={k} aria-pressed={daily===!!i} onClick={()=>switchMode(!!i)}>{k}</button>)}</div>
  {!daily?<Stocks rows={rows} setRows={L} connected={connected} transfer={transfer} dirty={dirty} ready={ready&&!pending} pool={pool}/>:<Review key={date+revision} dirty={dirty} connected={connected} transfer={transfer} date={date} notes={notes} setNotes={N} ready={ready&&!pending} previous={pool[days.find(d=>d<date)]} change={d=>{if(d!==date&&(!dirty.current||confirm('放弃未保存的修改？'))){dirty.current=false;R(d)}}}/>}</>:<Rules/>}
- <footer><ShieldCheck/>{connected?"GitHub 已连接":"本机保存 · 数据管理可开启备份"}　·　MA5 v2.0　·　实盘记录，不自动下单</footer>
+ <footer><ShieldCheck/>{connected?"GitHub 已连接":"本机保存 · 数据管理可开启备份"}　·　MA5 v2.1　·　实盘记录，不自动下单</footer>
  </main></>}

@@ -21,7 +21,7 @@ def bars(s):
             print("日线缺失",s)
 def backup(s):
     a=get("https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="+s+"&scale=240&ma=no&datalen=270")
-    low=s!="sh000001" and len(a)>=6 and 5*float(a[-1]["volume"])<1.5*sum(float(x["volume"]) for x in a[-6:-1])
+    low=s!="sh000001" and len(a)>=6 and 5*float(a[-1]["volume"])<=sum(float(x["volume"]) for x in a[-6:-1])
     factors=[]
     if s!="sh000001" and not low and len(a)>=120:
         raw=get("https://finance.sina.com.cn/realstock/company/"+s+"/qfq.js",True)
@@ -80,7 +80,7 @@ if __name__=="__main__":
         fresh=set()
         for d,rec in history.items():
             if d not in sessions[-31:-1]:continue
-            for sig in rec.get("signals",[]):
+            for sig in rec.get("signals",[])+rec.get("extra",[]):
                 if len(sig["path"])<5 or not all(sig["path"]):track.add(sig["s"])
                 if d==sessions[-2]:fresh.add(sig["s"])
         for b in data:
