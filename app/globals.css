@@ -74,3 +74,23 @@ button:focus-visible,a:focus-visible,.selector:focus-within{outline:3px solid #3
 }
 .gate{width:min(420px,92%);margin:15vh auto;border-top:5px solid #0d8975}.gate input{display:block;margin-top:8px;width:100%}.gate .primary{width:100%;margin:8px 0;min-height:46px}.gate [role=alert]{color:#a32e2e}
 .cloud{overflow-wrap:anywhere}.cloud summary{color:#076b60;cursor:pointer;padding:9px 0}.cloud a{display:inline;color:#076b60;text-decoration:underline}.cloud input{display:block;width:100%;font-size:16px;margin-top:6px}.cloud .actions button{min-height:44px;padding-inline:14px}.cloud .actions{flex-wrap:wrap}.cloud .chip{white-space:nowrap}
+.journalModes,.modes{display:flex;padding:4px;background:#e3ebef;border-radius:12px;gap:3px;margin:0 auto 16px}
+.journalModes,.holdings,.ticket{max-width:760px;margin-inline:auto}
+.journalModes button,.modes button{flex:1;border-radius:9px;min-height:42px;color:#506479}
+.journalModes [aria-pressed=true],.modes [aria-pressed=true]{background:white;color:#076e61;box-shadow:0 2px 5px #1232}
+.balance{border-radius:16px;color:#fff;background:linear-gradient(115deg,#112d44,#155361);padding:17px 21px}
+.balance .row input[type=date]{background:#fff1;border:1px solid #fff3;color:white;color-scheme:dark;font-size:16px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid #ffffff30;padding-top:15px;margin-top:14px;color:#c5dfe4;font-size:.88rem}
+.nums div+div{border-left:1px solid #ffffff30;padding-left:17%}
+.nums strong{display:block;font-size:1.85rem;line-height:1.3;color:white;margin-top:4px}.nums span{font-size:.82rem;font-weight:400}.nums div:last-child strong{color:#85e9d0}
+.bookhead{margin:20px 0 12px}.bookhead .primary,.ticket button,.stockact button,.filters button{min-height:44px}
+.holdings input[type=search]{width:100%;font-size:16px}.filters,.stockact,.tags{display:flex;align-items:center;gap:6px}
+.filters button,.stockact button{flex:1;font-size:.9rem;color:#596e7d}.filters button[aria-pressed=true]{color:#067563;border-bottom:3px solid #087968}
+.filters{margin:4px 0 14px}.position.panel{padding:18px 18px 7px;overflow-wrap:anywhere}.stockhead{width:100%;justify-content:flex-start;text-align:left;margin-bottom:5px;min-height:40px}.stockhead strong{font-size:1.14rem}.stockhead b{margin-left:auto;color:#087968}.stockhead[aria-expanded=true] svg{transform:rotate(180deg)}
+.stockact{border-top:1px solid #e3eaee;margin-top:12px;padding-top:4px}.stockact button{color:#076e61}.stockact button+button{border-left:1px solid #e6edf0}
+.start.panel{text-align:center;padding:36px 22px}.start svg{color:#138576;margin-bottom:9px}.start p{max-width:360px;margin:10px auto}.stocknote{text-align:center;font-size:.85rem;color:#516779}
+.timeline h3{color:#526b7b;font-size:.87rem;margin:18px 0 7px}.timeline article{border-left:2px solid #cde2df;position:relative;margin-left:6px;padding:0 0 6px 16px;font-size:.91rem}.timeline article:before{content:"";width:10px;height:10px;background:#087968;border:3px solid #fff;position:absolute;left:-9px;top:13px;border-radius:50%}.timeline article[data-kind=买入]:before{background:#ce5a43}.timeline article[data-kind=持有]:before{background:#7c90a3}
+.timeline .row button{color:#096d60;min-height:42px;font-size:.85rem}.timeline p,.position .brief{white-space:pre-wrap;color:#42576a;margin:6px 0}.timeline p{background:#f4f8f9;padding:10px 12px;border-radius:8px}.brief{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ticket .pair{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.ticket .pair label{min-width:0;margin:9px 0}.ticket .pair input{display:block;width:100%;min-height:48px;margin-top:5px;appearance:none;font-size:16px;min-width:0}.ticket .modes{margin:15px 0 5px}
+.ticket .primary,.ticket .erase{width:100%;margin-top:15px}.ticket .erase{color:#a43a2e}.tags{flex-wrap:wrap}.tags button,.ticket .fillall{font-size:.84rem;color:#096859;background:#e8f5f1;padding:4px 9px;border-radius:8px}
+@container board (max-width:374px){.balance,.position.panel{padding-inline:12px}.ticket .pair{gap:7px}.ticket .pair input:not([type=checkbox]){padding:5px;font-size:16px}.nums div+div{padding-left:10%}.filters button,.stockact button,.modes button{font-size:.82rem}.filters{gap:0}}
