@@ -6,6 +6,7 @@ import {readLedger,importRows} from '../lib/ledger'
 import {Cloud} from './cloud'
 import {exchange,disconnect} from '../lib/reviews'
 import {Chart} from './chart'
+import {Market} from './market'
 import {api,now,sync,finish} from '../lib/storage'
 
 import {RefreshCw,NotebookPen,SlidersHorizontal,CalendarDays,Check,Upload,Download,ChevronDown,ChartNoAxesCombined,ChevronRight,ScanLine,BookOpen,CalendarCheck,ShieldCheck} from 'lucide-react'
@@ -125,7 +126,7 @@ export default function Home({first}){
  {tab===0&&<div className="actions"><label className="selector" data-value={day}><CalendarDays/><select aria-label="选股日期" value={day} onChange={e=>{D(e.target.value);R(e.target.value);S('')}}>{days.map(d=><option key={d}>{d}</option>)}</select><ChevronDown/></label><button className="primary" onClick={()=>refresh()} disabled={!ready||!!busy}><RefreshCw className={busy?'spin':''}/>同步选股</button></div>}
  </div>
  {(msg||busy)&&<div role="status" className="alert">{busy?busy+' · 请保持页面打开':msg}</div>}
- {tab===0?<><div className="market"><div className="grid">
+ {tab===0?<><Market day={day} latest={days[0]}/><div className="market"><div className="grid">
  <Chart key={selected.s+day} rec={selected}/>
  <section className="panel funnel"><div className="row"><h2>筛选过程</h2><span className="chip">{partial?'部分数据':'已核验 '+r.ok+' 只'}</span></div>
  <div className="row top"><span>主板快照</span><b>{r.pool.toLocaleString('en-US')} 只</b></div>
