@@ -1,0 +1,39 @@
+name: Market close indicators
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 9,12 * * 1-5'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/market-close.yml','market_close.py']
+permissions:
+  contents: write
+concurrency: ma5-market-close
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Read and validate the closing file
+        run: |
+          set -euo pipefail
+          if test "$(TZ=Asia/Shanghai date +%F)" = "$(python3 -c 'import json; print(json.load(open("market-close.json"))[-1]["day"])')"; then
+            echo "Already current"
+            exit 0
+          fi
+          python3 -m pip install numpy pandas
+          curl --referer https://www.tdx.com.cn/article/vipdata.html --fail --location --retry 2 --max-time 480 --output "$RUNNER_TEMP/hsjday.zip" https://data.tdx.com.cn/vipdoc/hsjday.zip
+          python3 market_close.py "$RUNNER_TEMP/hsjday.zip"
+      - name: Commit only the validated public series
+        run: |
+          set -euo pipefail
+          git add market-close.json
+          git diff --cached --quiet && exit 0
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Append verified A-share closing indicators'
+          git pull --rebase origin main
+          git push origin HEAD:main
